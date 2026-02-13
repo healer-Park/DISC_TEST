@@ -1,0 +1,1410 @@
+﻿<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="description" content="팀 워크숍 DISC 행동 유형 검사 - 브라우저 로컬에만 저장되는 안전한 심리검사 도구">
+    <meta name="author" content="Team Workshop">
+    <title>팀 워크숍 DISC 행동 유형 검사</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .disc-title .team { color: #3B82F6; }
+        .disc-title .d { color: #EF4444; }
+        .disc-title .i { color: #EAB308; }
+        .disc-title .s { color: #10B981; }
+        .disc-title .c { color: #3B82F6; }
+        
+        .option-card {
+            transition: all 0.3s ease;
+            border: 2px solid transparent;
+        }
+        
+        .option-card.selected-most {
+            border-color: #10B981;
+            background-color: #D1FAE5;
+        }
+        
+        .option-card.selected-least {
+            border-color: #EF4444;
+            background-color: #FEE2E2;
+        }
+        
+        .option-card:active {
+            transform: scale(0.98);
+        }
+        
+        body {
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        .chart-container {
+            position: relative;
+            height: 300px;
+            width: 300px;
+            margin: 0 auto;
+        }
+
+        .pin-input {
+            width: 3rem;
+            height: 3rem;
+            text-align: center;
+            font-size: 1.5rem;
+            font-weight: bold;
+            border: 2px solid #D1D5DB;
+            border-radius: 0.5rem;
+            margin: 0 0.25rem;
+        }
+
+        .pin-input:focus {
+            outline: none;
+            border-color: #3B82F6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <!-- 개인정보 안내 배너 -->
+    <div class="bg-blue-50 border-b border-blue-200 py-2 px-4 text-center text-sm text-blue-800">
+        🔒 <strong>안전한 검사:</strong> 모든 데이터는 귀하의 브라우저에만 저장되며, 외부로 전송되지 않습니다.
+    </div>
+
+    <div id="app" class="max-w-md mx-auto pb-20">
+        <!-- 홈 화면 -->
+        <div id="homeScreen" class="screen">
+            <div class="bg-white shadow-lg rounded-b-3xl p-6 mb-6">
+                <h1 class="text-2xl font-bold text-center mb-2 disc-title">
+                    <span class="team">팀워크숍</span> <span class="d">D</span><span class="i">I</span><span class="s">S</span><span class="c">C</span><br>행동 유형 검사
+                </h1>
+                <p class="text-gray-600 text-center text-sm">나와 우리 팀을 이해하는 시간</p>
+            </div>
+            
+            <div class="p-6">
+                <div class="bg-white rounded-2xl shadow-md p-6 mb-6">
+                    <h2 class="text-lg font-bold mb-4 text-gray-800">검사 시작하기</h2>
+                    
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">팀 이름</label>
+                        <input type="text" id="teamName" autocomplete="off"
+                            class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                            placeholder="예) 마케팅팀">
+                    </div>
+                    
+                    <div class="mb-6">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">팀원 이름</label>
+                        <input type="text" id="memberName" autocomplete="off"
+                            class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                            placeholder="예) 홍길동">
+                    </div>
+                    
+                    <button onclick="startTest()" 
+                        class="w-full bg-blue-600 text-white py-4 rounded-lg font-bold text-lg hover:bg-blue-700 active:bg-blue-800">
+                        검사 시작
+                    </button>
+                </div>
+                
+                <button onclick="showInstructorLogin()" 
+                    class="w-full bg-gray-600 text-white py-3 rounded-lg font-medium hover:bg-gray-700 active:bg-gray-800">
+                    강사 대시보드
+                </button>
+            </div>
+        </div>
+
+        <!-- 검사 화면 -->
+        <div id="testScreen" class="screen hidden">
+            <div class="bg-white shadow-lg p-4 sticky top-0 z-10">
+                <div class="flex justify-between items-center mb-2">
+                    <h2 class="text-lg font-bold">DISC 검사</h2>
+                    <span class="text-sm text-gray-600"><span id="currentPage">1</span> / 7</span>
+                </div>
+                <div class="w-full bg-gray-200 rounded-full h-2">
+                    <div id="progressBar" class="bg-blue-600 h-2 rounded-full transition-all" style="width: 14.28%"></div>
+                </div>
+            </div>
+            
+            <div id="questionContainer" class="p-6"></div>
+            
+            <div class="fixed bottom-0 left-0 right-0 bg-white shadow-lg p-4 max-w-md mx-auto">
+                <div class="flex gap-3">
+                    <button onclick="prevPage()" id="prevBtn"
+                        class="flex-1 bg-gray-300 text-gray-700 py-3 rounded-lg font-medium disabled:opacity-50">
+                        이전
+                    </button>
+                    <button onclick="nextPage()" id="nextBtn"
+                        class="flex-1 bg-blue-600 text-white py-3 rounded-lg font-medium disabled:opacity-50">
+                        다음
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 결과 화면 -->
+        <div id="resultScreen" class="screen hidden">
+            <div class="bg-gradient-to-br from-blue-500 to-purple-600 text-white p-6 rounded-b-3xl shadow-lg mb-6">
+                <h2 class="text-2xl font-bold text-center mb-2">검사 완료!</h2>
+                <p class="text-center opacity-90" id="resultMemberName"></p>
+            </div>
+            
+            <div class="p-6">
+                <div class="bg-white rounded-2xl shadow-lg p-6 mb-4">
+                    <h3 class="text-lg font-bold mb-4 text-center">나의 DISC 유형</h3>
+                    <div class="chart-container">
+                        <canvas id="resultChart"></canvas>
+                    </div>
+                    <div class="mt-4 text-center">
+                        <div class="text-2xl font-bold mb-1" id="mainType"></div>
+                        <div class="text-gray-600" id="subType"></div>
+                    </div>
+                </div>
+                
+                <div class="bg-white rounded-2xl shadow-lg p-6 mb-4">
+                    <h3 class="text-lg font-bold mb-3 text-green-600">💪 강점</h3>
+                    <p class="text-gray-700 leading-relaxed" id="strengths"></p>
+                </div>
+                
+                <div class="bg-white rounded-2xl shadow-lg p-6 mb-4">
+                    <h3 class="text-lg font-bold mb-3 text-orange-600">⚠️ 약점</h3>
+                    <p class="text-gray-700 leading-relaxed" id="weaknesses"></p>
+                </div>
+                
+                <div class="bg-white rounded-2xl shadow-lg p-6 mb-4">
+                    <h3 class="text-lg font-bold mb-3 text-red-600">😰 스트레스 요인</h3>
+                    <div class="text-gray-700 leading-relaxed" id="stressors"></div>
+                </div>
+                
+                <button onclick="goHome()" 
+                    class="w-full bg-blue-600 text-white py-4 rounded-lg font-bold text-lg">
+                    처음으로
+                </button>
+            </div>
+        </div>
+
+        <!-- 강사 로그인 모달 (PIN 방식) -->
+        <div id="instructorLoginModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+            <div class="bg-white rounded-2xl shadow-xl p-6 w-full max-w-sm">
+                <h3 class="text-xl font-bold mb-2 text-center">강사 인증</h3>
+                <p class="text-sm text-gray-600 text-center mb-6">4자리 PIN 코드를 입력하세요</p>
+                
+                <div class="flex justify-center mb-6">
+                    <input type="tel" maxlength="1" class="pin-input" id="pin1" autocomplete="off" inputmode="numeric" pattern="[0-9]">
+                    <input type="tel" maxlength="1" class="pin-input" id="pin2" autocomplete="off" inputmode="numeric" pattern="[0-9]">
+                    <input type="tel" maxlength="1" class="pin-input" id="pin3" autocomplete="off" inputmode="numeric" pattern="[0-9]">
+                    <input type="tel" maxlength="1" class="pin-input" id="pin4" autocomplete="off" inputmode="numeric" pattern="[0-9]">
+                </div>
+                
+                <div id="pinError" class="hidden text-red-600 text-sm text-center mb-4">
+                    올바르지 않은 PIN 코드입니다.
+                </div>
+                
+                <div class="flex gap-3">
+                    <button onclick="closeInstructorLogin()" 
+                        class="flex-1 bg-gray-300 text-gray-700 py-3 rounded-lg font-medium">
+                        취소
+                    </button>
+                    <button onclick="verifyInstructorPIN()" 
+                        class="flex-1 bg-blue-600 text-white py-3 rounded-lg font-medium">
+                        확인
+                    </button>
+                </div>
+                
+                <p class="text-xs text-gray-500 text-center mt-4">
+                    기본 PIN: 1234 (강사용)
+                </p>
+            </div>
+        </div>
+
+        <!-- 강사 대시보드 -->
+        <div id="instructorScreen" class="screen hidden">
+            <div class="bg-gradient-to-br from-purple-500 to-indigo-600 text-white p-6 rounded-b-3xl shadow-lg mb-6">
+                <h2 class="text-2xl font-bold mb-2">강사 대시보드</h2>
+                <p class="opacity-90">팀 분석 및 관리</p>
+            </div>
+            
+            <div class="p-6">
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-2">팀 선택</label>
+                    <select id="teamSelect" onchange="loadTeamAnalysis()" 
+                        class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500">
+                        <option value="">팀을 선택하세요</option>
+                    </select>
+                </div>
+                
+                <div id="teamAnalysis" class="hidden">
+                    <!-- 팀 분석 결과가 여기에 표시됩니다 -->
+                </div>
+                
+                <button onclick="goHome()" 
+                    class="w-full bg-gray-600 text-white py-3 rounded-lg font-medium mt-4">
+                    돌아가기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    // ============================================================================
+    // DISC 검사 문항 (28문항)
+    // ============================================================================
+    const questions = [
+        // Page 1
+        {
+            options: [
+                { text: "적극적이고 주도적이다", type: "D" },
+                { text: "사교적이고 낙관적이다", type: "I" },
+                { text: "차분하고 인내심이 있다", type: "S" },
+                { text: "신중하고 체계적이다", type: "C" }
+            ]
+        },
+        {
+            options: [
+                { text: "경쟁적이고 승부욕이 강하다", type: "D" },
+                { text: "감정 표현이 자유롭고 열정적이다", type: "I" },
+                { text: "안정적이고 변화를 싫어한다", type: "S" },
+                { text: "분석적이고 논리적이다", type: "C" }
+            ]
+        },
+        {
+            options: [
+                { text: "빠른 결정을 내리고 행동한다", type: "D" },
+                { text: "사람들과 함께 있는 것을 좋아한다", type: "I" },
+                { text: "타인의 감정을 잘 이해한다", type: "S" },
+                { text: "정확성과 완벽함을 추구한다", type: "C" }
+            ]
+        },
+        {
+            options: [
+                { text: "도전적인 상황을 즐긴다", type: "D" },
+                { text: "새로운 사람을 만나는 것이 즐겁다", type: "I" },
+                { text: "협조적이고 도움을 잘 준다", type: "S" },
+                { text: "규칙과 절차를 중요시한다", type: "C" }
+            ]
+        },
+        
+        // Page 2
+        {
+            options: [
+                { text: "결과 중심적이고 목표 지향적이다", type: "D" },
+                { text: "창의적이고 아이디어가 풍부하다", type: "I" },
+                { text: "일관성 있고 예측 가능하다", type: "S" },
+                { text: "신중하고 세밀하게 검토한다", type: "C" }
+            ]
+        },
+        {
+            options: [
+                { text: "직설적이고 솔직하게 말한다", type: "D" },
+                { text: "재미있고 유머러스하다", type: "I" },
+                { text: "친절하고 온화하다", type: "S" },
+                { text: "사실에 기반하여 말한다", type: "C" }
+            ]
+        },
+        {
+            options: [
+                { text: "통제력과 권한을 선호한다", type: "D" },
+                { text: "인정받는 것을 좋아한다", type: "I" },
+                { text: "안정감과 보안을 중요시한다", type: "S" },
+                { text: "품질과 정확도를 중시한다", type: "C" }
+            ]
+        },
+        {
+            options: [
+                { text: "독립적으로 일하는 것을 좋아한다", type: "D" },
+                { text: "팀워크와 협업을 즐긴다", type: "I" },
+                { text: "루틴과 일상을 선호한다", type: "S" },
+                { text: "계획적이고 조직적이다", type: "C" }
+            ]
+        },
+        
+        // Page 3
+        {
+            options: [
+                { text: "위험을 감수하고 도전한다", type: "D" },
+                { text: "자발적이고 즉흥적이다", type: "I" },
+                { text: "조심스럽고 신중하다", type: "S" },
+                { text: "체계적으로 문제를 해결한다", type: "C" }
+            ]
+        },
+        {
+            options: [
+                { text: "빠른 속도로 일을 진행한다", type: "D" },
+                { text: "다양한 활동을 동시에 즐긴다", type: "I" },
+                { text: "꾸준하고 지속적으로 일한다", type: "S" },
+                { text: "철저하게 검증하고 확인한다", type: "C" }
+            ]
+        },
+        {
+            options: [
+                { text: "실용적이고 효율적이다", type: "D" },
+                { text: "표현력이 풍부하고 감성적이다", type: "I" },
+                { text: "배려심이 깊고 지지적이다", type: "S" },
+                { text: "객관적이고 공정하다", type: "C" }
+            ]
+        },
+        {
+            options: [
+                { text: "강한 의지력을 가지고 있다", type: "D" },
+                { text: "긍정적이고 낙천적이다", type: "I" },
+                { text: "인내심이 강하고 참을성이 많다", type: "S" },
+                { text: "비판적 사고를 잘한다", type: "C" }
+            ]
+        },
+        
+        // Page 4
+        {
+            options: [
+                { text: "결단력 있고 단호하다", type: "D" },
+                { text: "설득력 있고 영향력이 있다", type: "I" },
+                { text: "신뢰할 수 있고 충성스럽다", type: "S" },
+                { text: "원칙을 지키고 엄격하다", type: "C" }
+            ]
+        },
+        {
+            options: [
+                { text: "자신감 있고 당당하다", type: "D" },
+                { text: "사교적이고 외향적이다", type: "I" },
+                { text: "겸손하고 온순하다", type: "S" },
+                { text: "신중하고 조심스럽다", type: "C" }
+            ]
+        },
+        {
+            options: [
+                { text: "변화를 주도하고 이끈다", type: "D" },
+                { text: "분위기를 밝게 만든다", type: "I" },
+                { text: "갈등을 피하고 조화를 추구한다", type: "S" },
+                { text: "정확성을 위해 시간을 투자한다", type: "C" }
+            ]
+        },
+        {
+            options: [
+                { text: "성취 지향적이고 야심적이다", type: "D" },
+                { text: "열정적이고 흥미로운 일을 좋아한다", type: "I" },
+                { text: "안정적이고 평화로운 환경을 선호한다", type: "S" },
+                { text: "논리적이고 합리적이다", type: "C" }
+            ]
+        },
+        
+        // Page 5
+        {
+            options: [
+                { text: "압박감 속에서 더 잘한다", type: "D" },
+                { text: "재미와 즐거움을 추구한다", type: "I" },
+                { text: "편안하고 느긋하다", type: "S" },
+                { text: "세부사항에 주의를 기울인다", type: "C" }
+            ]
+        },
+        {
+            options: [
+                { text: "직접적으로 문제를 해결한다", type: "D" },
+                { text: "사람들을 동기부여 시킨다", type: "I" },
+                { text: "듣는 것을 잘하고 공감한다", type: "S" },
+                { text: "데이터와 사실을 분석한다", type: "C" }
+            ]
+        },
+        {
+            options: [
+                { text: "리더십을 발휘하고 이끈다", type: "D" },
+                { text: "관계를 중시하고 네트워킹한다", type: "I" },
+                { text: "지원하고 협력하는 역할을 한다", type: "S" },
+                { text: "전문성과 정확성을 추구한다", type: "C" }
+            ]
+        },
+        {
+            options: [
+                { text: "목표 달성에 집중한다", type: "D" },
+                { text: "변화와 다양성을 좋아한다", type: "I" },
+                { text: "익숙한 것을 선호한다", type: "S" },
+                { text: "신중하게 결정을 내린다", type: "C" }
+            ]
+        },
+        
+        // Page 6
+        {
+            options: [
+                { text: "경쟁에서 이기는 것을 중요시한다", type: "D" },
+                { text: "인기가 있고 주목받는 것을 좋아한다", type: "I" },
+                { text: "평온하고 조용한 환경을 좋아한다", type: "S" },
+                { text: "정확하고 올바른 것을 중시한다", type: "C" }
+            ]
+        },
+        {
+            options: [
+                { text: "강하고 단단한 성격이다", type: "D" },
+                { text: "매력적이고 친근하다", type: "I" },
+                { text: "부드럽고 온화하다", type: "S" },
+                { text: "진지하고 사려 깊다", type: "C" }
+            ]
+        },
+        {
+            options: [
+                { text: "책임감이 강하고 일을 완수한다", type: "D" },
+                { text: "긍정적이고 밝은 에너지를 준다", type: "I" },
+                { text: "안정감을 주고 의지가 된다", type: "S" },
+                { text: "정확하고 실수가 적다", type: "C" }
+            ]
+        },
+        {
+            options: [
+                { text: "모험적이고 대담하다", type: "D" },
+                { text: "표현력이 풍부하고 말을 잘한다", type: "I" },
+                { text: "차분하고 침착하다", type: "S" },
+                { text: "체계적이고 질서정연하다", type: "C" }
+            ]
+        },
+        
+        // Page 7
+        {
+            options: [
+                { text: "결과를 빨리 내고 싶어한다", type: "D" },
+                { text: "사람들과 교류하며 에너지를 얻는다", type: "I" },
+                { text: "한 가지 일을 오래 지속한다", type: "S" },
+                { text: "완벽을 추구하고 실수를 싫어한다", type: "C" }
+            ]
+        },
+        {
+            options: [
+                { text: "자기주장이 강하고 확신이 있다", type: "D" },
+                { text: "낙관적이고 희망적이다", type: "I" },
+                { text: "신뢰할 수 있고 믿음직스럽다", type: "S" },
+                { text: "신중하고 예의 바르다", type: "C" }
+            ]
+        },
+        {
+            options: [
+                { text: "도전과 변화를 즐긴다", type: "D" },
+                { text: "자유롭고 구속받지 않는 것을 좋아한다", type: "I" },
+                { text: "예측 가능하고 안정적인 것을 선호한다", type: "S" },
+                { text: "규칙과 기준을 따른다", type: "C" }
+            ]
+        },
+        {
+            options: [
+                { text: "강인하고 굽히지 않는다", type: "D" },
+                { text: "활기차고 에너지가 넘친다", type: "I" },
+                { text: "평화롭고 갈등을 피한다", type: "S" },
+                { text: "꼼꼼하고 세심하다", type: "C" }
+            ]
+        }
+    ];
+
+    const questionsPerPage = 4;
+    const totalPages = Math.ceil(questions.length / questionsPerPage);
+
+    // ============================================================================
+    // DISC 분석 로직
+    // ============================================================================
+    const discProfiles = {
+        D: {
+            name: "주도형 (Dominance)",
+            color: "#EF4444",
+            strengths: "결단력이 빠르고 목표 지향적입니다. 도전을 즐기며 결과를 만들어내는 데 강점이 있습니다. 리더십이 강하고 문제를 직접적으로 해결합니다.",
+            weaknesses: "인내심이 부족하고 성급할 수 있습니다. 타인의 감정을 간과하거나 지나치게 직설적일 수 있습니다.",
+            stressors: [
+                "통제력을 잃거나 권한이 제한될 때 스트레스를 받습니다",
+                "일의 진행이 지나치게 느리거나 비효율적일 때 답답해합니다",
+                "자신의 의견이 무시되거나 결정권이 없을 때 불만을 느낍니다",
+                "세세한 규칙이나 불필요한 절차가 많을 때 짜증을 냅니다"
+            ]
+        },
+        I: {
+            name: "사교형 (Influence)",
+            color: "#EAB308",
+            strengths: "사교적이고 긍정적인 에너지로 분위기를 밝게 만듭니다. 설득력이 뛰어나고 사람들에게 동기를 부여하는 데 탁월합니다. 창의적이고 열정적입니다.",
+            weaknesses: "세부사항을 놓치거나 계획성이 부족할 수 있습니다. 감정에 치우쳐 객관성을 잃을 수 있습니다.",
+            stressors: [
+                "사회적으로 고립되거나 혼자 일해야 할 때 어려움을 느낍니다",
+                "인정받지 못하거나 무시당한다고 느낄 때 상처받습니다",
+                "지나치게 세밀하고 반복적인 업무에 흥미를 잃습니다",
+                "비판이나 부정적인 피드백을 받을 때 민감하게 반응합니다"
+            ]
+        },
+        S: {
+            name: "안정형 (Steadiness)",
+            color: "#10B981",
+            strengths: "인내심이 강하고 꾸준합니다. 타인을 배려하고 팀의 조화를 중시합니다. 신뢰할 수 있고 충성스러우며 듣는 능력이 뛰어납니다.",
+            weaknesses: "변화에 적응하는 것이 어렵고 우유부단할 수 있습니다. 자신의 의견을 주장하는 데 소극적일 수 있습니다.",
+            stressors: [
+                "급격한 변화나 예측 불가능한 상황에 직면할 때 불안해합니다",
+                "갈등 상황이나 대립이 발생할 때 큰 스트레스를 받습니다",
+                "과도한 압박이나 빠른 의사결정을 요구받을 때 부담을 느낍니다",
+                "팀의 조화가 깨지거나 불공평한 대우를 받을 때 힘들어합니다"
+            ]
+        },
+        C: {
+            name: "신중형 (Conscientiousness)",
+            color: "#3B82F6",
+            strengths: "분석적이고 논리적입니다. 정확성과 품질을 중시하며 체계적으로 일을 처리합니다. 문제를 깊이 있게 사고하고 완벽을 추구합니다.",
+            weaknesses: "지나치게 신중하여 결정이 느릴 수 있습니다. 완벽주의로 인해 스트레스를 받거나 융통성이 부족할 수 있습니다.",
+            stressors: [
+                "불명확한 지시나 모호한 기준으로 일해야 할 때 혼란스러워합니다",
+                "충분한 준비나 검토 시간 없이 결정을 내려야 할 때 불안해합니다",
+                "실수나 오류가 발생했을 때 자책하며 큰 스트레스를 받습니다",
+                "질이 낮거나 체계가 없는 환경에서 일할 때 답답해합니다"
+            ]
+        }
+    };
+
+    function calculateDISCScores(answers) {
+        const scores = { D: 0, I: 0, S: 0, C: 0 };
+        
+        answers.forEach(answer => {
+            if (answer.most) {
+                scores[answer.most] += 2;
+            }
+            if (answer.least) {
+                scores[answer.least] -= 1;
+            }
+        });
+        
+        Object.keys(scores).forEach(key => {
+            if (scores[key] < 0) scores[key] = 0;
+        });
+        
+        return scores;
+    }
+
+    function getDISCTypes(scores) {
+        const sortedTypes = Object.entries(scores)
+            .sort(([, a], [, b]) => b - a);
+        
+        return {
+            main: sortedTypes[0][0],
+            sub: sortedTypes[1][0],
+            scores: scores
+        };
+    }
+
+    function calculatePercentages(scores) {
+        const total = Object.values(scores).reduce((sum, score) => sum + score, 0);
+        const percentages = {};
+        
+        Object.keys(scores).forEach(key => {
+            percentages[key] = total > 0 ? Math.round((scores[key] / total) * 100) : 0;
+        });
+        
+        return percentages;
+    }
+
+    function analyzeTeam(members) {
+        if (!members || members.length === 0) {
+            return null;
+        }
+        
+        const typeDistribution = { D: 0, I: 0, S: 0, C: 0 };
+        const totalScores = { D: 0, I: 0, S: 0, C: 0 };
+        
+        members.forEach(member => {
+            typeDistribution[member.main_type]++;
+            totalScores.D += member.d_score;
+            totalScores.I += member.i_score;
+            totalScores.S += member.s_score;
+            totalScores.C += member.c_score;
+        });
+        
+        const avgScores = {};
+        Object.keys(totalScores).forEach(key => {
+            avgScores[key] = Math.round(totalScores[key] / members.length);
+        });
+        
+        const dominantTypes = Object.entries(typeDistribution)
+            .filter(([, count]) => count > 0)
+            .sort(([, a], [, b]) => b - a);
+        
+        const teamStrengths = generateTeamStrengths(typeDistribution, avgScores, members.length);
+        const teamWeaknesses = generateTeamWeaknesses(typeDistribution, avgScores, members.length);
+        const teamSummary = generateTeamSummary(typeDistribution, dominantTypes, members.length);
+        
+        return {
+            distribution: typeDistribution,
+            avgScores: avgScores,
+            dominantTypes: dominantTypes,
+            strengths: teamStrengths,
+            weaknesses: teamWeaknesses,
+            summary: teamSummary
+        };
+    }
+
+    function generateTeamStrengths(distribution, avgScores, memberCount) {
+        const strengths = [];
+        
+        if (distribution.D > memberCount * 0.3) {
+            strengths.push("팀에 주도적이고 결단력 있는 리더가 많아 목표 달성에 강합니다");
+        }
+        if (distribution.I > memberCount * 0.3) {
+            strengths.push("사교적이고 창의적인 분위기로 팀워크와 소통이 원활합니다");
+        }
+        if (distribution.S > memberCount * 0.3) {
+            strengths.push("안정적이고 협조적인 팀으로 꾸준한 업무 수행 능력이 뛰어납니다");
+        }
+        if (distribution.C > memberCount * 0.3) {
+            strengths.push("체계적이고 분석적인 접근으로 정확성과 품질이 높습니다");
+        }
+        
+        if (strengths.length === 0) {
+            strengths.push("다양한 성향이 균형있게 분포된 팀으로 상황에 따른 유연한 대응이 가능합니다");
+        }
+        
+        return strengths.join(". ");
+    }
+
+    function generateTeamWeaknesses(distribution, avgScores, memberCount) {
+        const weaknesses = [];
+        
+        if (distribution.D > memberCount * 0.5) {
+            weaknesses.push("주도형이 많아 의견 충돌이나 과도한 경쟁이 발생할 수 있습니다");
+        }
+        if (distribution.I > memberCount * 0.5) {
+            weaknesses.push("사교형이 많아 세부사항 관리나 계획 실행이 약할 수 있습니다");
+        }
+        if (distribution.S > memberCount * 0.5) {
+            weaknesses.push("안정형이 많아 변화나 혁신이 필요한 상황에서 소극적일 수 있습니다");
+        }
+        if (distribution.C > memberCount * 0.5) {
+            weaknesses.push("신중형이 많아 의사결정이 느리고 과도한 분석에 시간이 소요될 수 있습니다");
+        }
+        
+        if (weaknesses.length === 0) {
+            const minType = Object.entries(distribution).sort(([, a], [, b]) => a - b)[0];
+            if (minType[1] === 0) {
+                const typeNames = { D: "추진력", I: "사교성", S: "안정성", C: "분석력" };
+                weaknesses.push(`${typeNames[minType[0]]}이 부족하여 해당 영역에서 보완이 필요할 수 있습니다`);
+            } else {
+                weaknesses.push("전반적으로 균형잡힌 팀이나 상황에 따라 특정 역량이 더 필요할 수 있습니다");
+            }
+        }
+        
+        return weaknesses.join(". ");
+    }
+
+    function generateTeamSummary(distribution, dominantTypes, memberCount) {
+        const summary = [];
+        
+        if (dominantTypes.length > 0 && dominantTypes[0][1] > memberCount * 0.4) {
+            const mainType = dominantTypes[0][0];
+            const typeName = { D: "주도형", I: "사교형", S: "안정형", C: "신중형" }[mainType];
+            summary.push(`이 팀은 ${typeName}이 주를 이루는 팀입니다`);
+        } else {
+            summary.push("이 팀은 다양한 성향이 골고루 분포된 균형잡힌 팀입니다");
+        }
+        
+        const highScores = Object.entries(distribution)
+            .filter(([, count]) => count > 0)
+            .sort(([, a], [, b]) => b - a);
+        
+        if (highScores.length >= 2) {
+            const type1 = { D: "추진력", I: "소통능력", S: "협조성", C: "분석력" }[highScores[0][0]];
+            const type2 = { D: "추진력", I: "소통능력", S: "협조성", C: "분석력" }[highScores[1][0]];
+            summary.push(`${type1}과 ${type2}을 겸비하여 프로젝트 수행에 유리합니다`);
+        } else {
+            summary.push("팀의 특정 강점을 활용하여 성과를 극대화할 수 있습니다");
+        }
+        
+        const lowTypes = Object.entries(distribution)
+            .filter(([, count]) => count === 0)
+            .map(([type]) => type);
+        
+        if (lowTypes.length > 0) {
+            const suggestions = {
+                D: "리더십과 추진력",
+                I: "소통과 동기부여",
+                S: "협조와 안정성",
+                C: "체계성과 분석"
+            };
+            summary.push(`${suggestions[lowTypes[0]]} 측면을 보완하면 더욱 완성도 높은 팀이 될 것입니다`);
+        } else {
+            summary.push("각 구성원의 강점을 살려 협업한다면 시너지가 극대화될 것입니다");
+        }
+        
+        return summary;
+    }
+
+    // ============================================================================
+    // LocalStorage 데이터 관리
+    // ============================================================================
+    function saveToLocalStorage(key, data) {
+        localStorage.setItem(key, JSON.stringify(data));
+    }
+
+    function getFromLocalStorage(key) {
+        const data = localStorage.getItem(key);
+        return data ? JSON.parse(data) : null;
+    }
+
+    function getAllTeams() {
+        return getFromLocalStorage('disc_teams') || [];
+    }
+
+    function getAllMembers() {
+        return getFromLocalStorage('disc_members') || [];
+    }
+
+    function saveTeam(teamName) {
+        const teams = getAllTeams();
+        const existingTeam = teams.find(t => t.team_name === teamName);
+        
+        if (existingTeam) {
+            return existingTeam;
+        }
+        
+        const newTeam = {
+            id: 'team_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9),
+            team_name: teamName,
+            created_at: Date.now()
+        };
+        
+        teams.push(newTeam);
+        saveToLocalStorage('disc_teams', teams);
+        return newTeam;
+    }
+
+    function saveMember(memberData) {
+        const members = getAllMembers();
+        const newMember = {
+            ...memberData,
+            id: 'member_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9),
+            created_at: Date.now()
+        };
+        
+        members.push(newMember);
+        saveToLocalStorage('disc_members', members);
+        return newMember;
+    }
+
+    function getMembersByTeamId(teamId) {
+        const members = getAllMembers();
+        return members.filter(m => m.team_id === teamId);
+    }
+
+    // ============================================================================
+    // 메인 앱 로직
+    // ============================================================================
+    let currentTeam = null;
+    let currentMember = null;
+    let currentPage = 0;
+    let answers = [];
+
+    function showScreen(screenId) {
+        document.querySelectorAll('.screen').forEach(screen => {
+            screen.classList.add('hidden');
+        });
+        document.getElementById(screenId).classList.remove('hidden');
+    }
+
+    function startTest() {
+        const teamName = document.getElementById('teamName').value.trim();
+        const memberName = document.getElementById('memberName').value.trim();
+        
+        if (!teamName || !memberName) {
+            alert('팀 이름과 팀원 이름을 모두 입력해주세요.');
+            return;
+        }
+        
+        currentTeam = saveTeam(teamName);
+        currentMember = { name: memberName, team_id: currentTeam.id };
+        
+        currentPage = 0;
+        answers = questions.map((_, index) => ({ questionIndex: index, most: null, least: null }));
+        
+        showScreen('testScreen');
+        renderPage();
+    }
+
+    function renderPage() {
+        const startIdx = currentPage * questionsPerPage;
+        const endIdx = Math.min(startIdx + questionsPerPage, questions.length);
+        const pageQuestions = questions.slice(startIdx, endIdx);
+        
+        const container = document.getElementById('questionContainer');
+        container.innerHTML = '';
+        
+        pageQuestions.forEach((question, pageIdx) => {
+            const questionIdx = startIdx + pageIdx;
+            const questionDiv = document.createElement('div');
+            questionDiv.className = 'mb-8';
+            
+            questionDiv.innerHTML = `
+                <div class="bg-white rounded-2xl shadow-md p-5 mb-4">
+                    <h3 class="font-bold text-lg mb-4 text-gray-800">문항 ${questionIdx + 1}</h3>
+                    <p class="text-sm text-gray-600 mb-4">
+                        <span class="inline-block bg-green-100 text-green-800 px-2 py-1 rounded text-xs mr-2">가장 비슷한 것 1개</span>
+                        <span class="inline-block bg-red-100 text-red-800 px-2 py-1 rounded text-xs">가장 다른 것 1개</span>
+                        를 선택하세요
+                    </p>
+                    
+                    <div class="space-y-3">
+                        ${question.options.map((option, optIdx) => `
+                            <div class="option-card rounded-xl p-4 cursor-pointer bg-gray-50 hover:bg-gray-100"
+                                 data-question="${questionIdx}"
+                                 data-type="${option.type}"
+                                 data-option="${optIdx}">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-gray-800">${option.text}</span>
+                                    <div class="flex gap-2">
+                                        <button class="most-btn w-8 h-8 rounded-full border-2 border-green-500 flex items-center justify-center text-xs"
+                                                onclick="selectOption(event, ${questionIdx}, '${option.type}', 'most')">
+                                            <span class="checkmark hidden">✓</span>
+                                        </button>
+                                        <button class="least-btn w-8 h-8 rounded-full border-2 border-red-500 flex items-center justify-center text-xs"
+                                                onclick="selectOption(event, ${questionIdx}, '${option.type}', 'least')">
+                                            <span class="checkmark hidden">✗</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+            
+            container.appendChild(questionDiv);
+        });
+        
+        pageQuestions.forEach((question, pageIdx) => {
+            const questionIdx = startIdx + pageIdx;
+            const answer = answers[questionIdx];
+            
+            if (answer.most) {
+                const mostCard = Array.from(document.querySelectorAll(`[data-question="${questionIdx}"]`))
+                    .find(card => card.dataset.type === answer.most);
+                if (mostCard) {
+                    mostCard.classList.add('selected-most');
+                    mostCard.querySelector('.most-btn .checkmark').classList.remove('hidden');
+                }
+            }
+            
+            if (answer.least) {
+                const leastCard = Array.from(document.querySelectorAll(`[data-question="${questionIdx}"]`))
+                    .find(card => card.dataset.type === answer.least);
+                if (leastCard) {
+                    leastCard.classList.add('selected-least');
+                    leastCard.querySelector('.least-btn .checkmark').classList.remove('hidden');
+                }
+            }
+        });
+        
+        document.getElementById('currentPage').textContent = currentPage + 1;
+        const progress = ((currentPage + 1) / totalPages) * 100;
+        document.getElementById('progressBar').style.width = progress + '%';
+        
+        document.getElementById('prevBtn').disabled = currentPage === 0;
+        document.getElementById('nextBtn').textContent = 
+            currentPage === totalPages - 1 ? '완료' : '다음';
+    }
+
+    function selectOption(event, questionIdx, type, selection) {
+        event.stopPropagation();
+        
+        const answer = answers[questionIdx];
+        const cards = document.querySelectorAll(`[data-question="${questionIdx}"]`);
+        
+        if (selection === 'most' && answer.most === type) {
+            answer.most = null;
+            cards.forEach(card => {
+                card.classList.remove('selected-most');
+                card.querySelector('.most-btn .checkmark').classList.add('hidden');
+            });
+            return;
+        }
+        
+        if (selection === 'least' && answer.least === type) {
+            answer.least = null;
+            cards.forEach(card => {
+                card.classList.remove('selected-least');
+                card.querySelector('.least-btn .checkmark').classList.add('hidden');
+            });
+            return;
+        }
+        
+        if (selection === 'most' && answer.least === type) {
+            alert('같은 항목을 가장 비슷한 것과 가장 다른 것으로 동시에 선택할 수 없습니다.');
+            return;
+        }
+        if (selection === 'least' && answer.most === type) {
+            alert('같은 항목을 가장 비슷한 것과 가장 다른 것으로 동시에 선택할 수 없습니다.');
+            return;
+        }
+        
+        if (selection === 'most') {
+            cards.forEach(card => {
+                card.classList.remove('selected-most');
+                card.querySelector('.most-btn .checkmark').classList.add('hidden');
+            });
+            answer.most = type;
+        } else {
+            cards.forEach(card => {
+                card.classList.remove('selected-least');
+                card.querySelector('.least-btn .checkmark').classList.add('hidden');
+            });
+            answer.least = type;
+        }
+        
+        const selectedCard = Array.from(cards).find(card => card.dataset.type === type);
+        if (selection === 'most') {
+            selectedCard.classList.add('selected-most');
+            selectedCard.querySelector('.most-btn .checkmark').classList.remove('hidden');
+        } else {
+            selectedCard.classList.add('selected-least');
+            selectedCard.querySelector('.least-btn .checkmark').classList.remove('hidden');
+        }
+    }
+
+    function prevPage() {
+        if (currentPage > 0) {
+            currentPage--;
+            renderPage();
+            window.scrollTo(0, 0);
+        }
+    }
+
+    function nextPage() {
+        const startIdx = currentPage * questionsPerPage;
+        const endIdx = Math.min(startIdx + questionsPerPage, questions.length);
+        
+        for (let i = startIdx; i < endIdx; i++) {
+            if (!answers[i].most || !answers[i].least) {
+                alert(`문항 ${i + 1}의 답변을 완료해주세요.`);
+                return;
+            }
+        }
+        
+        if (currentPage < totalPages - 1) {
+            currentPage++;
+            renderPage();
+            window.scrollTo(0, 0);
+        } else {
+            completeTest();
+        }
+    }
+
+    function completeTest() {
+        const scores = calculateDISCScores(answers);
+        const types = getDISCTypes(scores);
+        const percentages = calculatePercentages(scores);
+        
+        const memberData = {
+            team_id: currentTeam.id,
+            member_name: currentMember.name,
+            main_type: types.main,
+            sub_type: types.sub,
+            d_score: scores.D,
+            i_score: scores.I,
+            s_score: scores.S,
+            c_score: scores.C,
+            answers: JSON.stringify(answers)
+        };
+        
+        const savedMember = saveMember(memberData);
+        showResult(savedMember, scores, percentages, types);
+    }
+
+    function showResult(member, scores, percentages, types) {
+        document.getElementById('resultMemberName').textContent = member.member_name;
+        
+        const mainProfile = discProfiles[types.main];
+        const subProfile = discProfiles[types.sub];
+        
+        document.getElementById('mainType').innerHTML = 
+            `<span style="color: ${mainProfile.color}">메인: ${mainProfile.name}</span>`;
+        document.getElementById('subType').textContent = 
+            `보조: ${subProfile.name}`;
+        
+        document.getElementById('strengths').textContent = mainProfile.strengths;
+        document.getElementById('weaknesses').textContent = mainProfile.weaknesses;
+        
+        const stressorsHtml = mainProfile.stressors
+            .map(stressor => `<p class="mb-2">• ${stressor}</p>`)
+            .join('');
+        document.getElementById('stressors').innerHTML = stressorsHtml;
+        
+        const ctx = document.getElementById('resultChart').getContext('2d');
+        new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: ['D (주도형)', 'I (사교형)', 'S (안정형)', 'C (신중형)'],
+                datasets: [{
+                    data: [percentages.D, percentages.I, percentages.S, percentages.C],
+                    backgroundColor: ['#EF4444', '#EAB308', '#10B981', '#3B82F6'],
+                    borderWidth: 2,
+                    borderColor: '#fff'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: {
+                            padding: 15,
+                            font: { size: 12 }
+                        }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return context.label + ': ' + context.parsed + '%';
+                            }
+                        }
+                    }
+                }
+            }
+        });
+        
+        showScreen('resultScreen');
+        window.scrollTo(0, 0);
+    }
+
+    function goHome() {
+        currentTeam = null;
+        currentMember = null;
+        currentPage = 0;
+        answers = [];
+        
+        document.getElementById('teamName').value = '';
+        document.getElementById('memberName').value = '';
+        
+        showScreen('homeScreen');
+        window.scrollTo(0, 0);
+    }
+
+    function showInstructorLogin() {
+        document.getElementById('instructorLoginModal').classList.remove('hidden');
+        document.getElementById('pinError').classList.add('hidden');
+        
+        // 모든 PIN 입력 초기화
+        for (let i = 1; i <= 4; i++) {
+            document.getElementById(`pin${i}`).value = '';
+        }
+        
+        // 첫 번째 입력에 포커스
+        document.getElementById('pin1').focus();
+    }
+
+    function closeInstructorLogin() {
+        document.getElementById('instructorLoginModal').classList.add('hidden');
+    }
+
+    function verifyInstructorPIN() {
+        const pin = 
+            document.getElementById('pin1').value +
+            document.getElementById('pin2').value +
+            document.getElementById('pin3').value +
+            document.getElementById('pin4').value;
+        
+        if (pin === '1234') {
+            closeInstructorLogin();
+            showInstructorDashboard();
+        } else {
+            document.getElementById('pinError').classList.remove('hidden');
+            // PIN 입력 초기화
+            for (let i = 1; i <= 4; i++) {
+                document.getElementById(`pin${i}`).value = '';
+            }
+            document.getElementById('pin1').focus();
+        }
+    }
+
+    function showInstructorDashboard() {
+        showScreen('instructorScreen');
+        
+        const teams = getAllTeams();
+        const teamSelect = document.getElementById('teamSelect');
+        teamSelect.innerHTML = '<option value="">팀을 선택하세요</option>';
+        
+        teams.forEach(team => {
+            const option = document.createElement('option');
+            option.value = team.id;
+            option.textContent = team.team_name;
+            teamSelect.appendChild(option);
+        });
+    }
+
+    function loadTeamAnalysis() {
+        const teamId = document.getElementById('teamSelect').value;
+        
+        if (!teamId) {
+            document.getElementById('teamAnalysis').classList.add('hidden');
+            return;
+        }
+        
+        const members = getMembersByTeamId(teamId);
+        
+        if (members.length === 0) {
+            document.getElementById('teamAnalysis').innerHTML = `
+                <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-4 text-center">
+                    <p class="text-yellow-800">아직 검사를 완료한 팀원이 없습니다.</p>
+                </div>
+            `;
+            document.getElementById('teamAnalysis').classList.remove('hidden');
+            return;
+        }
+        
+        const analysis = analyzeTeam(members);
+        renderTeamAnalysis(members, analysis);
+    }
+
+    function renderTeamAnalysis(members, analysis) {
+        const container = document.getElementById('teamAnalysis');
+        
+        const membersHtml = members.map(m => {
+            const color = discProfiles[m.main_type].color;
+            return `
+                <div class="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
+                    <span class="font-medium">${m.member_name}</span>
+                    <span class="px-3 py-1 rounded-full text-sm text-white" style="background-color: ${color}">
+                        ${m.main_type}
+                    </span>
+                </div>
+            `;
+        }).join('');
+        
+        const quadrantData = members.map(m => ({
+            name: m.member_name,
+            type: m.main_type,
+            x: (m.d_score - m.s_score) / 2,
+            y: (m.i_score - m.c_score) / 2
+        }));
+        
+        container.innerHTML = `
+            <div class="bg-white rounded-2xl shadow-lg p-6 mb-4">
+                <h3 class="text-lg font-bold mb-4">팀원 목록 (${members.length}명)</h3>
+                <div class="space-y-2">
+                    ${membersHtml}
+                </div>
+            </div>
+            
+            <div class="bg-white rounded-2xl shadow-lg p-6 mb-4">
+                <h3 class="text-lg font-bold mb-4">팀 DISC 분포</h3>
+                <div class="chart-container">
+                    <canvas id="teamChart"></canvas>
+                </div>
+            </div>
+            
+            <div class="bg-white rounded-2xl shadow-lg p-6 mb-4">
+                <h3 class="text-lg font-bold mb-4 text-center">4분면 분포도</h3>
+                <div class="relative">
+                    <!-- 상단 레이블 -->
+                    <div class="text-center text-sm font-medium text-gray-700 mb-2">
+                        외향적 (I)
+                    </div>
+                    
+                    <div class="flex items-center">
+                        <!-- 좌측 레이블 -->
+                        <div class="text-sm font-medium text-gray-700 mr-3" style="writing-mode: vertical-rl; transform: rotate(180deg);">
+                            관계지향 (S)
+                        </div>
+                        
+                        <!-- 차트 영역 -->
+                        <div class="flex-1 bg-gray-50 rounded-lg p-4" style="height: 350px;">
+                            <canvas id="quadrantChart"></canvas>
+                        </div>
+                        
+                        <!-- 우측 레이블 -->
+                        <div class="text-sm font-medium text-gray-700 ml-3" style="writing-mode: vertical-rl;">
+                            과업지향 (D)
+                        </div>
+                    </div>
+                    
+                    <!-- 하단 레이블 -->
+                    <div class="text-center text-sm font-medium text-gray-700 mt-2">
+                        내향적 (C)
+                    </div>
+                </div>
+            </div>
+            
+            <div class="bg-white rounded-2xl shadow-lg p-6 mb-4">
+                <h3 class="text-lg font-bold mb-3 text-green-600">💪 팀 강점</h3>
+                <p class="text-gray-700 leading-relaxed">${analysis.strengths}</p>
+            </div>
+            
+            <div class="bg-white rounded-2xl shadow-lg p-6 mb-4">
+                <h3 class="text-lg font-bold mb-3 text-orange-600">⚠️ 팀 약점</h3>
+                <p class="text-gray-700 leading-relaxed">${analysis.weaknesses}</p>
+            </div>
+            
+            <div class="bg-white rounded-2xl shadow-lg p-6 mb-4">
+                <h3 class="text-lg font-bold mb-3 text-purple-600">📊 팀 분석</h3>
+                ${analysis.summary.map((line, idx) => 
+                    `<p class="text-gray-700 leading-relaxed mb-2">${idx + 1}. ${line}</p>`
+                ).join('')}
+            </div>
+        `;
+        
+        container.classList.remove('hidden');
+        
+        const percentages = calculatePercentages(analysis.avgScores);
+        const ctx1 = document.getElementById('teamChart').getContext('2d');
+        new Chart(ctx1, {
+            type: 'doughnut',
+            data: {
+                labels: ['D (주도형)', 'I (사교형)', 'S (안정형)', 'C (신중형)'],
+                datasets: [{
+                    data: [percentages.D, percentages.I, percentages.S, percentages.C],
+                    backgroundColor: ['#EF4444', '#EAB308', '#10B981', '#3B82F6'],
+                    borderWidth: 2,
+                    borderColor: '#fff'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: {
+                            padding: 15,
+                            font: { size: 12 }
+                        }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return context.label + ': ' + context.parsed + '%';
+                            }
+                        }
+                    }
+                }
+            }
+        });
+        
+        const ctx2 = document.getElementById('quadrantChart').getContext('2d');
+        new Chart(ctx2, {
+            type: 'scatter',
+            data: {
+                datasets: [{
+                    label: 'D (주도형)',
+                    data: quadrantData.filter(d => d.type === 'D').map(d => ({x: d.x, y: d.y, label: d.name})),
+                    backgroundColor: '#EF4444',
+                    pointRadius: 8
+                }, {
+                    label: 'I (사교형)',
+                    data: quadrantData.filter(d => d.type === 'I').map(d => ({x: d.x, y: d.y, label: d.name})),
+                    backgroundColor: '#EAB308',
+                    pointRadius: 8
+                }, {
+                    label: 'S (안정형)',
+                    data: quadrantData.filter(d => d.type === 'S').map(d => ({x: d.x, y: d.y, label: d.name})),
+                    backgroundColor: '#10B981',
+                    pointRadius: 8
+                }, {
+                    label: 'C (신중형)',
+                    data: quadrantData.filter(d => d.type === 'C').map(d => ({x: d.x, y: d.y, label: d.name})),
+                    backgroundColor: '#3B82F6',
+                    pointRadius: 8
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    x: {
+                        type: 'linear',
+                        position: 'center',
+                        min: -30,
+                        max: 30,
+                        title: {
+                            display: false
+                        },
+                        grid: {
+                            color: function(context) {
+                                if (context.tick.value === 0) {
+                                    return '#9CA3AF';
+                                }
+                                return '#E5E7EB';
+                            },
+                            lineWidth: function(context) {
+                                if (context.tick.value === 0) {
+                                    return 2;
+                                }
+                                return 1;
+                            }
+                        },
+                        ticks: {
+                            display: false
+                        }
+                    },
+                    y: {
+                        type: 'linear',
+                        position: 'center',
+                        min: -30,
+                        max: 30,
+                        title: {
+                            display: false
+                        },
+                        grid: {
+                            color: function(context) {
+                                if (context.tick.value === 0) {
+                                    return '#9CA3AF';
+                                }
+                                return '#E5E7EB';
+                            },
+                            lineWidth: function(context) {
+                                if (context.tick.value === 0) {
+                                    return 2;
+                                }
+                                return 1;
+                            }
+                        },
+                        ticks: {
+                            display: false
+                        }
+                    }
+                },
+                plugins: {
+                    legend: {
+                        position: 'top',
+                        labels: {
+                            font: { size: 11 },
+                            padding: 10
+                        }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return context.raw.label || context.dataset.label;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    // PIN 입력 자동 포커스 이동
+    document.addEventListener('DOMContentLoaded', function() {
+        // PIN 입력 자동 이동
+        const pinInputs = ['pin1', 'pin2', 'pin3', 'pin4'];
+        
+        pinInputs.forEach((pinId, index) => {
+            const input = document.getElementById(pinId);
+            
+            input.addEventListener('input', function(e) {
+                // 숫자만 허용
+                this.value = this.value.replace(/[^0-9]/g, '');
+                
+                if (this.value.length === 1 && index < 3) {
+                    // 다음 입력으로 자동 이동
+                    document.getElementById(pinInputs[index + 1]).focus();
+                } else if (this.value.length === 1 && index === 3) {
+                    // 마지막 입력 완료 시 자동 검증
+                    verifyInstructorPIN();
+                }
+            });
+            
+            input.addEventListener('keydown', function(e) {
+                // Backspace 처리
+                if (e.key === 'Backspace' && this.value === '' && index > 0) {
+                    document.getElementById(pinInputs[index - 1]).focus();
+                }
+                
+                // Enter 키 처리
+                if (e.key === 'Enter') {
+                    verifyInstructorPIN();
+                }
+            });
+        });
+        
+        showScreen('homeScreen');
+    });
+    </script>
+</body>
+</html>
